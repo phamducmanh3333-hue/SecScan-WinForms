@@ -2,7 +2,7 @@
 
 
 
-Đồ án môn học \*\*Lập trình trên môi trường Windows\*\* — Trường Đại học Công nghệ TP.HCM (\*\*HUTECH\*\*).
+Đồ án môn học \*\*Lập trình trên môi trường Windows\*\* 
 
 
 
@@ -12,13 +12,13 @@
 
 \* \*\*Thành viên:\*\*
 
-&#x20; 1. \*\*Phạm Đức Mạnh\*\* — `24807700027` \*(Nhóm trưởng)\*
+&#x20; 1. \*\*Phạm Đức Mạnh\*\* — `*
 
-&#x20; 2. \*\*Hà Tuấn Minh\*\* — `24807700028`
+&#x20; 2. \*\*Hà Tuấn Minh\*\* — `
 
-&#x20; 3. \*\*Lê Bá Tùng\*\* — `24807700050`
+&#x20; 3. \*\*Lê Bá Tùng\*\* — `
 
-&#x20; 4. \*\*Trịnh Hoàng Minh Quân\*\* — `24807700041`
+&#x20; 4. \*\*Trịnh Hoàng Minh Quân\*\* 
 
 
 
