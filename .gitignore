@@ -1,0 +1,15 @@
+# Visual Studio and .NET
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.cache
+TestResults/
+packages/
+
+# Windows and Office temp
+Thumbs.db
+Desktop.ini
+~$*.docx
+~$*.doc

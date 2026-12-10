@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="ScannerApp/ScannerApp.csproj" />
+  <Project Path="ScannerCore/ScannerCore.csproj" />
+</Solution>
