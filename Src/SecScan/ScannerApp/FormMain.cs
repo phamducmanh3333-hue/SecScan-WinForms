@@ -189,7 +189,8 @@ namespace ScannerApp
 
         private async void BtnQuet_Click(object? sender, EventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(txtMucTieu.Text))
+            string target = txtMucTieu.Text.Trim();
+            if (string.IsNullOrWhiteSpace(target))
             {
                 AntdUI.Message.warn(this, "Vui lòng nhập URL hoặc chọn thư mục dự án cần quét.", Font);
                 return;
@@ -205,32 +206,30 @@ namespace ScannerApp
             prgTienTrinh.Value = 0f;
             _cts = new CancellationTokenSource();
 
+            var progress = new Progress<(int percent, string message)>(p =>
+            {
+                prgTienTrinh.Value = p.percent / 100f;
+                lblTrangThai.Text = p.message;
+            });
+
             try
             {
-                string[] steps =
-                {
-                    "Nạp danh sách luật từ bảng ScanRules...",
-                    "Chạy module WebScanner (HTTP Headers, HTTPS, Cookie)...",
-                    "Chạy module FileScanner (Secret, Mã hóa yếu, File nhạy cảm)...",
-                    "Đối chiếu thư viện CVE qua OSV.dev API...",
-                    "Tổng hợp kết quả và đồng bộ SecScanDB..."
-                };
-
-                for (int i = 0; i < steps.Length; i++)
-                {
-                    _cts.Token.ThrowIfCancellationRequested();
-                    lblTrangThai.Text = steps[i];
-                    prgTienTrinh.Value = (i + 1) / (float)steps.Length;
-                    await Task.Delay(500, _cts.Token);
-                }
+                string mode = selCheDo.SelectedValue?.ToString() ?? "Web";
+                int sessionId = await QuickScanner.ExecuteAndSaveAsync(
+                    target, mode, UserSession.UserID, progress, _cts.Token);
 
                 LoadLatestFindings();
-                AntdUI.Message.success(this, "Quét hoàn tất! Đã cập nhật danh sách phát hiện.", Font);
+                AntdUI.Message.success(this, $"Quét thật hoàn tất! Đã lưu phiên #{sessionId} vào SQL Server.", Font);
             }
             catch (OperationCanceledException)
             {
                 lblTrangThai.Text = "Đã dừng tiến trình quét (CancellationToken).";
                 AntdUI.Message.warn(this, "Đã dừng quá trình quét theo yêu cầu.", Font);
+            }
+            catch (Exception ex)
+            {
+                lblTrangThai.Text = "Lỗi khi quét: " + ex.Message;
+                AntdUI.Message.error(this, ex.Message, Font);
             }
             finally
             {
@@ -240,6 +239,7 @@ namespace ScannerApp
                 _cts = null;
             }
         }
+
 
         private void BtnLuuTrangThai_Click(object? sender, EventArgs e)
         {
