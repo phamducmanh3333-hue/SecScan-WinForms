@@ -272,6 +272,7 @@ namespace ScannerCore
                         }
 
                         if (rules.ContainsKey("FILE_CVE_NUGET") &&
+                            (ext == ".csproj" || ext == ".config") &&
                             line.Contains("Newtonsoft.Json", StringComparison.OrdinalIgnoreCase) &&
                             line.Contains("9.0.1"))
                         {
