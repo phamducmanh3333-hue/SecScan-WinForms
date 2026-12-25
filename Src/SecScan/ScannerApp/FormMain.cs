@@ -1,4 +1,7 @@
-﻿using System;
+﻿using Microsoft.Data.SqlClient;
+using ScannerCore;
+using ScannerCore.Services;
+using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
@@ -8,8 +11,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
-using Microsoft.Data.SqlClient;
-using ScannerCore;
 
 namespace ScannerApp
 {
@@ -215,15 +216,15 @@ namespace ScannerApp
             try
             {
                 string mode = selCheDo.SelectedValue?.ToString() ?? "Web";
-                int sessionId = await QuickScanner.ExecuteAndSaveAsync(
-                    target, mode, UserSession.UserID, progress, _cts.Token);
+                var engine = new ScanEngine();
+                var result = await engine.RunScanAndSaveAsync(target, mode, UserSession.UserID, progress, _cts.Token);
 
                 LoadLatestFindings();
-                AntdUI.Message.success(this, $"Quét thật hoàn tất! Đã lưu phiên #{sessionId} vào SQL Server.", Font);
+                AntdUI.Message.success(this, $"Quét hoàn tất! Phiên #{result.SessionId} đã lưu {result.FindingsCount} phát hiện.", Font);
             }
             catch (OperationCanceledException)
             {
-                lblTrangThai.Text = "Đã dừng tiến trình quét (CancellationToken).";
+                lblTrangThai.Text = "Đã dừng tiến trình quét (trạng thái phiên: Đã dừng).";
                 AntdUI.Message.warn(this, "Đã dừng quá trình quét theo yêu cầu.", Font);
             }
             catch (Exception ex)
@@ -240,6 +241,23 @@ namespace ScannerApp
             }
         }
 
+        private void BtnXuatHtml_Click(object? sender, EventArgs e)
+        {
+            using var dlg = new SaveFileDialog { Filter = "HTML Report (*.html)|*.html", FileName = "BaoCao_SecScan.html" };
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+
+            ReportGenerator.ExportHtml(UserSession.FullName, _currentFindings, dlg.FileName);
+            AntdUI.Message.success(this, "Đã xuất báo cáo HTML an toàn (chống XSS)!", Font);
+        }
+
+        private void BtnXuatJson_Click(object? sender, EventArgs e)
+        {
+            using var dlg = new SaveFileDialog { Filter = "JSON Report (*.json)|*.json", FileName = "BaoCao_SecScan.json" };
+            if (dlg.ShowDialog() != DialogResult.OK) return;
+
+            ReportGenerator.ExportJson(_currentFindings, dlg.FileName);
+            AntdUI.Message.success(this, "Đã xuất báo cáo JSON thành công!", Font);
+        }
 
         private void BtnLuuTrangThai_Click(object? sender, EventArgs e)
         {
@@ -261,47 +279,9 @@ namespace ScannerApp
             }
         }
 
-        private void BtnXuatHtml_Click(object? sender, EventArgs e)
-        {
-            using var dlg = new SaveFileDialog { Filter = "HTML Report (*.html)|*.html", FileName = "BaoCao_SecScan.html" };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
+     
 
-            var sb = new StringBuilder();
-            sb.AppendLine("<!DOCTYPE html><html lang='vi'><head><meta charset='utf-8'><title>Báo cáo SecScan</title>");
-            sb.AppendLine("<style>body{font-family:Segoe UI,Arial;padding:24px;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;}th{background:#0f172a;color:#fff;}</style></head><body>");
-            sb.AppendLine($"<h2>BÁO CÁO QUÉT LỖ HỔNG BẢO MẬT — SECSCAN</h2><p>Người xuất: {UserSession.FullName} | Thời gian: {DateTime.Now:dd/MM/yyyy HH:mm}</p>");
-            sb.AppendLine("<table><tr><th>Mã luật</th><th>Mức độ</th><th>Tiêu đề</th><th>Vị trí</th><th>Trạng thái</th></tr>");
-            foreach (DataRow r in _currentFindings.Rows)
-            {
-                sb.AppendLine($"<tr><td>{r["Mã luật"]}</td><td>{r["Mức độ"]}</td><td>{r["Tiêu đề lỗ hổng"]}</td><td>{r["Location"]}</td><td>{r["Trạng thái"]}</td></tr>");
-            }
-            sb.AppendLine("</table></body></html>");
-
-            File.WriteAllText(dlg.FileName, sb.ToString(), Encoding.UTF8);
-            AntdUI.Message.success(this, "Đã xuất báo cáo HTML thành công!", Font);
-        }
-
-        private void BtnXuatJson_Click(object? sender, EventArgs e)
-        {
-            using var dlg = new SaveFileDialog { Filter = "JSON Report (*.json)|*.json", FileName = "BaoCao_SecScan.json" };
-            if (dlg.ShowDialog() != DialogResult.OK) return;
-
-            var list = new List<object>();
-            foreach (DataRow r in _currentFindings.Rows)
-            {
-                list.Add(new
-                {
-                    RuleCode = r["Mã luật"]?.ToString(),
-                    Severity = r["Mức độ"]?.ToString(),
-                    Title = r["Tiêu đề lỗ hổng"]?.ToString(),
-                    Location = r["Location"]?.ToString(),
-                    Status = r["Trạng thái"]?.ToString()
-                });
-            }
-
-            File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
-            AntdUI.Message.success(this, "Đã xuất báo cáo JSON thành công!", Font);
-        }
+       
 
         private void txtViTri_TextChanged(object sender, EventArgs e)
         {

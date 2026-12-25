@@ -1,9 +1,6 @@
 -- ============================================================================
 -- DỰ ÁN: PHẦN MỀM QUÉT LỖ HỔNG BẢO MẬT (SECSCAN)
 -- MÔN HỌC: Lập trình trên môi trường Windows — Lớp 24DATA1 — Nhóm 07
--- CƠ SỞ DỮ LIỆU: SecScanDB (SQL Server - 05 bảng chuẩn 3NF)
--- HƯỚNG DẪN CHẠY: Mở file này bằng SQL Server Management Studio (SSMS)
---                 và bấm Execute (F5). Script tự động tạo mới sạch sẽ.
 -- ============================================================================
 
 USE master;
@@ -24,7 +21,7 @@ USE SecScanDB;
 GO
 
 -- ============================================================================
--- PHẦN 1: TẠO CẤU TRÚC 05 BẢNG DỮ LIỆU (KHỚP 100% SƠ ĐỒ ERD & CLASS DIAGRAM)
+-- PHẦN 1: TẠO CẤU TRÚC 05 BẢNG DỮ LIỆU 
 -- ============================================================================
 
 -- 1. Bảng Users: Lưu tài khoản đăng nhập và phân quyền (Admin / User)
@@ -104,7 +101,7 @@ CREATE TABLE Findings (
 GO
 
 -- ============================================================================
--- PHẦN 2: NHẬP DỮ LIỆU MẪU (SEED DATA) ĐỂ KIỂM THỬ & DEMO TUẦN 3+
+-- PHẦN 2: NHẬP DỮ LIỆU MẪU (SEED DATA) 
 -- ============================================================================
 
 -- 2.1. Dữ liệu mẫu bảng Users
@@ -123,7 +120,7 @@ VALUES
     (1, N'DemoTarget — Dự án WinForms Mẫu',  'LocalFolder', N'C:\DemoTarget\SampleVulnerableProject', 1);
 GO
 
--- 2.3. Dữ liệu mẫu bảng ScanRules (Đủ đúng 10 bài kiểm tra đã chốt)
+-- 2.3. Dữ liệu mẫu bảng ScanRules 
 INSERT INTO ScanRules (RuleCode, Category, Title, DefaultSeverity, Description, RemediationGuide, IsActive)
 VALUES
     (
@@ -208,17 +205,17 @@ VALUES
     );
 GO
 
--- 2.4. Dữ liệu mẫu bảng ScanSessions (02 phiên quét mẫu: 1 Web, 1 Folder)
+-- 2.4. Dữ liệu mẫu bảng ScanSessions 
 INSERT INTO ScanSessions (TargetID, UserID, ScanMode, StartTime, EndTime, TotalFindings, Status)
 VALUES
     (1, 1, 'Web',    DATEADD(HOUR, -3, GETDATE()), DATEADD(MINUTE, -178, GETDATE()), 4, N'Hoàn tất'),
     (2, 2, 'Folder', DATEADD(HOUR, -1, GETDATE()), DATEADD(MINUTE, -59,  GETDATE()), 5, N'Hoàn tất');
 GO
 
--- 2.5. Dữ liệu mẫu bảng Findings (09 lỗ hổng mẫu trải đều 4 mức độ & 4 trạng thái)
+-- 2.5. Dữ liệu mẫu bảng Findings 
 INSERT INTO Findings (SessionID, RuleID, Severity, Title, Location, Evidence, Status)
 VALUES
-    -- Kết quả Phiên 1: Quét Website Localhost mẫu (4 lỗi)
+    -- Kết quả Phiên 1: Quét Website Localhost mẫu 
     (1, 5, N'Nghiêm trọng', N'Lộ tệp cấu hình /.env công khai',
      N'http://localhost:5050/.env', N'HTTP 200 OK — Trả về nội dung DB_PASSWORD=123456', N'Mới'),
     (1, 2, N'Cao', N'Website đang chạy qua giao thức HTTP không mã hóa',
@@ -228,7 +225,7 @@ VALUES
     (1, 4, N'Thấp', N'Lộ thông tin phiên bản máy chủ qua Header X-Powered-By',
      N'http://localhost:5050/', N'X-Powered-By: ASP.NET', N'Bỏ qua'),
 
-    -- Kết quả Phiên 2: Quét Thư mục dự án mẫu (5 lỗi)
+    -- Kết quả Phiên 2: Quét Thư mục dự án mẫu 
     (2, 8, N'Nghiêm trọng', N'Nhúng cứng mật khẩu SQL sa trong mã nguồn C#',
      N'C:\DemoTarget\SampleVulnerableProject\DbConfig.cs (Dòng 14)',
      N'string conn = "Server=.;Database=Demo;User Id=sa;Password=123456;";', N'Mới'),
@@ -259,8 +256,74 @@ SELECT N'ScanSessions', COUNT(*) FROM ScanSessions
 UNION ALL
 SELECT N'Findings',     COUNT(*) FROM Findings;
 
--- Kiểm tra thống kê số lỗ hổng theo 4 mức độ (sẽ dùng trực tiếp cho FormThongKeBaoCao)
+-- Kiểm tra thống kê số lỗ hổng theo 4 mức độ 
 SELECT Severity AS MucDo, COUNT(*) AS SoLuong
 FROM Findings
 GROUP BY Severity;
+GO
+
+USE SecScanDB;
+GO
+
+-- ============================================================================
+-- PHẦN 4: STORED PROCEDURES THAM SỐ HÓA (CHỐNG SQL INJECTION TỪ TẦNG CSDL)
+-- ============================================================================
+
+-- 4.1. Thủ tục Đăng nhập an toàn
+CREATE OR ALTER PROCEDURE sp_DangNhap
+    @Username VARCHAR(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT UserID, Username, PasswordHash, FullName, Role
+    FROM Users
+    WHERE Username = @Username;
+END
+GO
+
+-- 4.2. Thủ tục Đăng ký tài khoản mới an toàn
+CREATE OR ALTER PROCEDURE sp_DangKyTaiKhoan
+    @Username     VARCHAR(50),
+    @PasswordHash VARCHAR(255),
+    @FullName     NVARCHAR(100),
+    @Role         VARCHAR(20) = 'User'
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF EXISTS (SELECT 1 FROM Users WHERE Username = @Username)
+    BEGIN
+        RAISERROR(N'Tên đăng nhập đã tồn tại trong hệ thống.', 16, 1);
+        RETURN;
+    END
+
+    INSERT INTO Users (Username, PasswordHash, FullName, Role)
+    VALUES (@Username, @PasswordHash, @FullName, @Role);
+END
+GO
+
+-- 4.3. Thủ tục Tìm kiếm lịch sử quét an toàn
+CREATE OR ALTER PROCEDURE sp_TimKiemLichSuQuet
+    @TuKhoa NVARCHAR(150)
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    SELECT
+        s.SessionID,
+        t.TargetName,
+        t.TargetPath,
+        u.Username,
+        s.ScanMode,
+        s.StartTime,
+        s.TotalFindings,
+        s.Status
+    FROM ScanSessions s
+    INNER JOIN Targets t ON s.TargetID = t.TargetID
+    INNER JOIN Users   u ON s.UserID   = u.UserID
+    WHERE t.TargetName LIKE N'%' + @TuKhoa + N'%'
+       OR t.TargetPath LIKE N'%' + @TuKhoa + N'%'
+    ORDER BY s.StartTime DESC;
+END
 GO
